@@ -4,7 +4,6 @@
 # data
 data/raw/
 data/processed/
-data/splits/
 
 # python stuff
 __pycache__/
@@ -12,7 +11,11 @@ __pycache__/
 .ipynb_checkpoints/
 
 # outputs
+outputs/
 checkpoints/
 runs/
 *.pt
 *.pth
+
+# ignore pkg metadata
+*.egg-info/
