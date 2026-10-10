@@ -1,0 +1,18 @@
+# venv
+.venv/
+
+# data
+data/raw/
+data/processed/
+data/splits/
+
+# python stuff
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# outputs
+checkpoints/
+runs/
+*.pt
+*.pth
