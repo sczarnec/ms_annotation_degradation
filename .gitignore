@@ -21,4 +21,4 @@ runs/
 *.egg-info/
 
 # notebooks (for now, messy)
-notebooks/
+#notebooks/
