@@ -19,3 +19,6 @@ runs/
 
 # ignore pkg metadata
 *.egg-info/
+
+# notebooks (for now, messy)
+notebooks/
