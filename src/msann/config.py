@@ -2,6 +2,7 @@ import os
 import random
 from dataclasses import dataclass, field
 from pathlib import Path
+import yaml
 
 import numpy as np
 import torch
@@ -18,6 +19,7 @@ class Config:
         "MSANN_OUTPUT_ROOT", "outputs"
     ))
     splits_dir: Path = Path("data/splits")
+    cache_dir: Path = Path("data/cache")
     seed: int = 8190
 
     @property
@@ -41,3 +43,5 @@ def global_seed(seed: int) -> None:
         random.seed(seed)
         np.random.seed(seed)
 
+with open(Path(__file__).resolve().parent / "params.yaml") as f:
+    params = yaml.safe_load(f)

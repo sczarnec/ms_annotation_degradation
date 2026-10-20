@@ -1,0 +1,19 @@
+preprocessing:
+  clip_range: [1, 99]
+  min_voxels: 1200000
+  max_voxels: 4000000
+
+manifest:
+  modalities: ["flair", "t1", "t2", "mask"]
+  brain_modalities: ["flair", "t1", "t2"]
+
+exclusions:
+  excluded_patients: ["P49"]
+
+dataset:
+  axial_axis: 2
+  slice_min_threshold: .01
+  pad_dim: [192, 224]
+
+data_prep:
+  val_fraction: .2

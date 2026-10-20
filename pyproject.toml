@@ -2,6 +2,7 @@
 name = "msann"
 version = "0.1.0"
 requires-python = ">=3.10"
+dependencies = ["pyyaml"]
 
 [build-system]
 requires = ["setuptools>=61"]
@@ -9,3 +10,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+msann = ["params.yaml"]

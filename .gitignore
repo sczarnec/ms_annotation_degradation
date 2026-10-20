@@ -4,6 +4,7 @@
 # data
 data/raw/
 data/processed/
+data/cache/
 
 # python stuff
 __pycache__/
