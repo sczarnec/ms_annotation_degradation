@@ -10,12 +10,13 @@ from msann.config import params
 
 
 def scan_key(row):
+    """Unique ID builder for scans"""
     tp=row["timepoint"]
     return f"{row['patient_id']}_{'single' if pd.isna(tp) else tp}"
 
 
 def build_cache(manifest, data_root, cache_dir, slice_min_threshold = params["dataset"]["slice_min_threshold"], axial_axis = params["dataset"]["axial_axis"], brain_modalties=params["manifest"]["brain_modalities"]):
-    """Normalize and store arrays"""
+    """Normalize and store arrays (axial slices)"""
 
     data_root, cache_dir = Path(data_root), Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -58,7 +59,7 @@ def _pad(arr, pad_to=params["dataset"]["pad_dim"]):
 
 
 class SliceDataset(Dataset):
-    """Axial slices from caching"""
+    """Class to store the slices from caching. Used in data loading process."""
 
 
     def __init__(self, index, cache_dir, transform=None, pad_to=params["dataset"]["pad_dim"]):
@@ -104,6 +105,8 @@ class SliceDataset(Dataset):
 
 
 def pretrain_augmentations():
+    """Use monai package to augment dataset"""
+
     from monai.transforms import (
         Compose, Rand2DElasticd, RandAdjustContrastd, RandAffined, RandFlipd, RandGaussianNoised, RandScaleIntensityd, RandShiftIntensityd,
     )
@@ -127,6 +130,8 @@ def pretrain_augmentations():
 
 
 def make_pretrain_loaders(cfg, batch_size=16, num_workers=0, augment=True):
+    """Build loaders by reading the data and applying the SliceDataset class"""
+
     pool = pd.read_csv(cfg.splits_dir / "pretrain_pool.csv")
     index = pd.read_csv(cfg.cache_dir / "slice_index.csv")
     train_ids = set(pool.loc[pool["fold"]=="train", "patient_id"])

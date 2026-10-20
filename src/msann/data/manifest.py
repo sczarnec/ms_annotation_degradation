@@ -8,6 +8,10 @@ from msann.data.preprocessing import load_volume
 from msann.config import params
 
 
+# This file builds the "manifest"
+# Aka one file that holds all necessary info (paths, splits, voxel counts, etc) for the patients
+
+
 def _patient_num(path):
     return int(re.match(r"P(\d+)", path.name).group(1))
 
@@ -43,16 +47,18 @@ def build_manifest(data_root, modalities = params["manifest"]["modalities"], exc
 
     manifest = pd.DataFrame(rows)
 
+    # how many time points per scan
     n_tp = manifest[manifest["orig_split"] == "train"].groupby("patient_id")["timepoint"].nunique()
     manifest["n_timepoints"] = manifest["patient_id"].map(n_tp).fillna(1).astype(int)
 
-
+    # experiment or pretrain
     manifest["role"] = np.where(
         manifest["n_timepoints"] >= 2,
         "experiment",
         "pretrain"
     )
 
+    # drop any excluded patients (likely voxel issue)
     if len(excluded_patients) != 0:
 
         if set(excluded_patients) - set(manifest["patient_id"]):
@@ -65,6 +71,7 @@ def build_manifest(data_root, modalities = params["manifest"]["modalities"], exc
 
 
 def add_lesion_voxels(manifest, data_root):
+    """Add col that has lesion voxel count"""
 
     manifest = manifest.copy()
 
