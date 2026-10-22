@@ -14,6 +14,21 @@ dataset:
   axial_axis: 2
   slice_min_threshold: .01
   pad_dim: [192, 224]
+  orig_dim: [182, 218]
 
 data_prep:
   val_fraction: .2
+
+model:
+  features: [32, 64, 128, 256, 512, 32]
+  in_channels: 3
+  out_channels: 1
+
+pretrain:
+  lr: .001
+  beta: .5
+  batch_size: 16
+  max_epochs: 100
+  patience: 15
+  num_workers: 0
+  threshold: .5
