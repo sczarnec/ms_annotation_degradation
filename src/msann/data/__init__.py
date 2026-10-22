@@ -8,6 +8,7 @@ from msann.data.dataset import (
 from msann.data.manifest import (
     add_lesion_voxels,
     build_manifest,
+    assign_folds,
 )
 
 from msann.data.preprocessing import (
