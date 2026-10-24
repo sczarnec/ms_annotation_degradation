@@ -32,3 +32,30 @@ pretrain:
   patience: 15
   num_workers: 0
   threshold: .5
+
+conditions:
+  small_lesion_removals: [.05, .15, .30, .40]
+  large_lesion_erosions: [.05, .15, .30]
+  include_regular: true
+  large_remove: true
+
+
+finetune:
+  lr: .001
+  beta: .5
+  batch_size: 16
+  threshold: .5
+  dice_target: .99
+  max_epochs: 300
+  patience: 25
+  min_delta: .002
+
+evaluation:
+  min_lesion_voxels: 10
+  footprint_region_pad: 2
+  predict_batch_size: 32
+
+runner:
+  save_probs: false
+  save_weights: false
+  experiment_name: testing
