@@ -5,11 +5,11 @@ from msann.degradation.conditions import (
     build_condition_table,
     conditions_from_params,
 )
-from msann.degradation.erosion import erode_lesion
-from msann.degradation.lesions import(
+from msann.degradation.erosion import(
     label_lesions,
     largest_id,
     n_to_remove,
     remove_lesions,
     smallest_first_ids,
+    erode_lesion,
 )
