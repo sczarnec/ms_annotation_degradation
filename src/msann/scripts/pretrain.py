@@ -15,7 +15,10 @@ def main(argv=None, cfg=None):
     ap.add_argument("--mode", choices=["train"], default="train")
     ap.add_argument("--run-name", default="pretrain")
     ap.add_argument("--max_epochs", type=int, default=p["max_epochs"])
-    ap.add_argument("--resume", action="store_true")
+    # Resumes an old run.
+    # If modify old, make this run name the same.
+    # If you want to save continuation to new location (and save old), make this different than run name
+    ap.add_argument("--resume-from", default=None)
     ap.add_argument("--workers", type=int, default=p["num_workers"])
     # For potential testing
     ap.add_argument("--limit-batches", type=int, default=None)
@@ -36,7 +39,7 @@ def main(argv=None, cfg=None):
         print("")
     # full pretraining default
     else:
-        fit(model, train_dl, val_dl, cfg, args.run_name, args.max_epochs, resume=args.resume, limit_batches=args.limit_batches)
+        fit(model, train_dl, val_dl, cfg, args.run_name, args.max_epochs, resume_from=args.resume_from, limit_batches=args.limit_batches)
 
 
 

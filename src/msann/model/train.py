@@ -8,6 +8,7 @@ import pandas as pd
 import torch
 from monai.losses import DiceCELoss
 from torch.utils.data import default_collate
+import shutil
 
 from msann.config import params
 
@@ -135,8 +136,13 @@ def _interm_save(obj, path):
     os.replace(tmp, path)
 
 
-# TODO: can we create feature that picks up where left off if we decide we wanna keep going? and saves to new run name?
-def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume=False, limit_batches=None):
+# NOTE: We can resume runs. We can also pick up where we left off
+# For example, if we realize 100 epoch model is bad on validation and that was our max, we can create a new run that picks up where the old left off
+# Optimizer state and weights are all saved so those are all good
+# Random seed starts from beginning, but that is low impact
+# Before running again, make sure the model wasn't early stopped. It would run for one more epoch then stop again. Running this further would not be likely to improve results anyways.
+
+def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume_from=None, limit_batches=None):
     """Fit the model. Main training here."""
 
     p = params["pretrain"]
@@ -151,24 +157,39 @@ def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume=False, limit_
     loss_fn, opt = create_loss(), create_optimizer(model)
     state = {"epoch": 0, "best_dice": -1.0, "no_improve": 0, "history": []}
 
-    # if we are picking up where we left off, load checkpoint state info
+    # resume_from is the run name to continue from
+    # if this is the same as the current run_name, then it continues that run on the same name
+    # else, it saves the new run to its own name and does not overwrite the old one
     last = run_dir / "last.pt"
-    if resume and last.exists():
+    in_place = resume_from == run_name
+    if resume_from:
+        src = Path(cfg.checkpoint_dir) / resume_from
+        src_last = src / "last.pt"
+        if not src_last.exists():
+            raise ValueError(f"no last.pt found at {src_last}")
+        if not in_place and last.exists():
+            raise ValueError(f"this run name was already used, pick a new one")
 
-        ck= torch.load(last, map_location=device)
+        ck = torch.load(src_last, map_location=device)
         model.load_state_dict(ck["model"])
         opt.load_state_dict(ck["optimizer"])
         state = {k: ck[k] for k in state}
 
+        # transfer over weights to new folder (if no overwrite continuation)
+        if not in_place and (src / "best.pt").exists():
+            shutil.copy2(src / "best.pt", run_dir / "best.pt")
+
+
     # save out run info
     info_path = run_dir / "run_info.json"
-    # if we are resuming a run
-    if resume and info_path.exists():
+    # continuing in place keeps the original record and notes the resume
+    if in_place and info_path.exists():
         info = json.loads(info_path.read_text())
         info.setdefault("resumes", []).append(
-            {"at_epoch": state["epoch"], "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+            {"at_epoch": state["epoch"],
+             "time": time.strftime("%Y-%m-%d %H:%M:%S")}
         )
-    # if its a fresh run
+    # otherwise a fresh record
     else:
         info = {
             "run_name": run_name,
@@ -181,7 +202,10 @@ def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume=False, limit_
             "n_val_slices": len(val_dl.dataset),
             "params": params,
         }
+        if resume_from:
+            info["resumed_from"] = {"run_name": resume_from, "at_epoch": state["epoch"]}
     info_path.write_text(json.dumps(info,indent=2,default=str))
+
 
     # iterate over epochs
     for epoch in range(state["epoch"]+1,max_epochs+1):
