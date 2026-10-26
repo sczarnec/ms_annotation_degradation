@@ -132,11 +132,29 @@ def pretrain_augmentations():
         Compose, Rand2DElasticd, RandAdjustContrastd, RandAffined, RandFlipd, RandGaussianNoised, RandScaleIntensityd, RandShiftIntensityd,
     )
 
+    class RandGaussianNoisedBrainOnly(RandGaussianNoised):
+        """
+        This guy just applies Rand Gaus noise to brain voxels
+
+        The concern with the normal monai transformation was that it would add noise to zero voxels
+        These are non-brain objects and could confuse the model
+        So, we keep those zero and just apply noise to brain voxels
+        """
+        def __call__(self, data):
+            orig = data[self.keys[0]]
+            out = super().__call__(data)
+            brain = (orig != 0).any(0, keepdim=True)
+            out[self.keys[0]] = torch.where(brain, out[self.keys[0]], orig)
+
+            return out
+
     keys = ["image", "label"]
 
     modes = ("bilinear", "nearest")
 
-    # TODO: look back and confirm if we still want these placeholder param values for these
+    # NOTE: got rid of a couple of these for now after doing augmentation research
+    # First, local warp runs the risk of deforming small lesion shapes too much. Commented out for now
+    # Second, Random shift makes non-brain 0 voxels have values, which could confuse model. Also, probably not very important since already normalized
     return Compose([
         # Mirror
         RandFlipd(keys=keys, prob=.5, spatial_axis=0),
@@ -144,15 +162,15 @@ def pretrain_augmentations():
         RandAffined(keys=keys, prob=.5, rotate_range=.21, translate_range=(10,10),
                     scale_range=(.07,.07), mode=modes, padding_mode="zeros"),
         # Local warp
-        Rand2DElasticd(keys=keys, prob=.2, spacing=(20,20), magnitude_range=(1,3), mode=modes, padding_mode="zeros"),
+        # Rand2DElasticd(keys=keys, prob=.2, spacing=(20,20), magnitude_range=(1,3), mode=modes, padding_mode="zeros"),
         # Image brightness x scalar
-        RandScaleIntensityd(keys="image", factors=.1, prob=.5),
+        RandScaleIntensityd(keys="image", factors=.1, prob=.5, channel_wise=True),
         # Shift image brightness by a constant
-        RandShiftIntensityd(keys="image", offsets=.05, prob=.5),
+        # RandShiftIntensityd(keys="image", offsets=.05, prob=.5),
         # Intensities to a power
-        RandAdjustContrastd(keys="image",gamma=(.7,1.5),prob=.3),
+        RandAdjustContrastd(keys="image",gamma=(.85,1.15),prob=.2),
         # Random noise. I like this one a lot (scanner inconsistency proxy)
-        RandGaussianNoised(keys="image", prob=.3, std=.02)
+        RandGaussianNoisedBrainOnly(keys="image", prob=.3, std=.02, sample_std=False)
     ])
 
 
@@ -167,7 +185,10 @@ def make_pretrain_loaders(cfg, batch_size=16, num_workers=0, augment=True):
     train_ids = set(pool.loc[pool["fold"]=="train", "patient_id"])
     val_ids = set(pool.loc[pool["fold"]=="val", "patient_id"])
 
-    train_df = SliceDataset(index[index["patient_id"].isin(train_ids)], cfg.cache_dir,transform=pretrain_augmentations() if augment else None)
+    aug = pretrain_augmentations()
+    aug.set_random_state(seed=cfg.seed)
+
+    train_df = SliceDataset(index[index["patient_id"].isin(train_ids)], cfg.cache_dir,transform=aug if augment else None)
     val_df = SliceDataset(index[index["patient_id"].isin(val_ids)], cfg.cache_dir)
 
     g = torch.Generator().manual_seed(cfg.seed)
