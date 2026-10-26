@@ -38,8 +38,7 @@ class RunResult:
     followups: pd.DataFrame
     # binary mask preds
     predictions: dict = field(default_factory=dict)
-    # TODO: should we keep?
-    # compressed probs
+    # compressed probs (optional)
     probs: dict = field(default_factory=dict)
     # degraded mask
     corrupted_mask: np.ndarray | None=None
@@ -78,7 +77,7 @@ def evaluate_followups(model, cfg, pid, timepoints, device, baseline_truth, foot
         key = f"{pid}_{tp}"
         # predict probs for the patient, make binary
         prob = predict_probs(model, cache, key, scan_slices(cache, key), device)
-        # TODO: research on best threshold
+        # NOTE: threshold determined from threshold sweep
         pred = prob > threshold
         # load the real mask
         truth = np.load(cache / f"{key}_mask.npy") > 0
