@@ -76,7 +76,9 @@ def fine_tune(model, data, ft=None, seed=0, log=None):
     n = data.x.shape[0]
     batch_size = min(ft["batch_size"], n)
 
-    # TODO: stll gotta look up if this is best threshold for binary class
+    # NOTE: we will select best threshold via a sweep on validation set after pretraining
+    # This was determined to be the best approach. It avoids computing metrics at multiple thresholds and having to choose one as ground truth.
+    # Also means we will probably not have to save our pred probs (if we are confident in out threshold)
     threshold = ft["threshold"]
 
     # inference from pretrained model on test data to start
