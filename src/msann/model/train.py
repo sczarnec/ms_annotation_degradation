@@ -23,7 +23,6 @@ def create_loss():
     return DiceCELoss(sigmoid=True, batch=True)
 
 
-# TODO: confirm these placeholder params
 def create_optimizer(model):
     p = params["pretrain"]
 
@@ -31,7 +30,6 @@ def create_optimizer(model):
     return torch.optim.Adam(model.parameters(), lr=p["lr"], betas= (p["beta"], .999))
 
 
-# TODO: should we implement Cross validation?
 def train_one_epoch(model, loader, loss_fn, opt, device, limit_batches=None):
     """
     One pass through training data
@@ -61,7 +59,6 @@ def train_one_epoch(model, loader, loss_fn, opt, device, limit_batches=None):
     return total / n
 
 
-# TODO: check if we want 50% as our threshold or no
 def sample_counts(logits, label, orig_dim, threshold=.5):
     """Return metrics for the batch outputs"""
     h, w = orig_dim
