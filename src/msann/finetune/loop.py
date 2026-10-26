@@ -121,7 +121,14 @@ def fine_tune(model, data, ft=None, seed=0, log=None):
             total += loss.item()
             nb += 1
 
-        # TODO: confirm theres no better way to do this than do it based on train metrics (CV or sm else?)
+        # NOTE: we use one validation fold of 10 patients and 40 pateitns of training
+        # We do not use CV
+        # Although there are only 10 patients for our validation set, there are thousands of slices from this.
+        # This is believed to be enough to test the pretrained model before turning to the experimental group
+        # One weakness is that this group is our signal for early stopping of pretraining. However, this is still a relatively small part of the process and does not risk too much (other than our optimal stop being a few epochs off)
+        # We also stratified split train/valid based on lesion volume. So, we tried to make the validation set as generalizable as possible
+        # Overall, CV may provide slighy advantages to stopping decisions in our model, but the compute tradeoff is not close to worth it
+
         # compute dice
         d_train, d_true = baseline_dice(model, data, threshold)
         # append epoch to history
