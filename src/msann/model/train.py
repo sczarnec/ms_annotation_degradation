@@ -12,7 +12,11 @@ from torch.utils.data import default_collate
 from msann.config import params
 
 
-# TODO: confirm Dice CE is best loss for this
+# NOTE: Dice CE loss chosen for all of our training
+# Based on research, it seems like the consensus choice for segmentation models
+# Some other alternatives exist but we want the most mainstream, stable loss function for our purposes
+# After all, the purpose of this model is to keep everything constant other than annotation degredations
+# It is best to have Dice CE as our consistent, valid loss. We don't want to experiment with that
 def create_loss():
     """Dice + Cross Entropy loss"""
     # good to combine them both
