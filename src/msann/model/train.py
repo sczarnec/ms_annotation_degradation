@@ -160,7 +160,28 @@ def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume=False, limit_
         opt.load_state_dict(ck["optimizer"])
         state = {k: ck[k] for k in state}
 
-    # TODO: run info save out?
+    # save out run info
+    info_path = run_dir / "run_info.json"
+    # if we are resuming a run
+    if resume and info_path.exists():
+        info = json.loads(info_path.read_text())
+        info.setdefault("resumes", []).append(
+            {"at_epoch": state["epoch"], "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+        )
+    # if its a fresh run
+    else:
+        info = {
+            "run_name": run_name,
+            "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "seed": cfg.seed,
+            "device": str(device),
+            "torch": torch.__version__,
+            "n_model_params": sum(q.numel() for q in model.parameters()),
+            "n_train_slices": len(train_dl.dataset),
+            "n_val_slices": len(val_dl.dataset),
+            "params": params,
+        }
+    info_path.write_text(json.dumps(info,indent=2,default=str))
 
     # iterate over epochs
     for epoch in range(state["epoch"]+1,max_epochs+1):
@@ -210,4 +231,17 @@ def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume=False, limit_
             print(f"Stopping early. No dice improvement in {p['patience']} epochs")
             break
 
-    return pd.DataFrame(state["history"])
+
+    hist = pd.DataFrame(state["history"])
+    if len(hist):
+        info.update({
+            "finished": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "epocs_run": int(state["epoch"]),
+            "best_val_dice": float(state["best_dice"]),
+            "best_epoch": int(hist.loc[hist["val_dice"].idxmax(),"epoch"]),
+            "stopped_early": state["no_improve"]>=p["patience"],
+            "total_train_seconds": float(hist["seconds"].sum()),
+        })
+        info_path.write_text(json.dumps(info,indent=2,default=str))
+
+    return hist
