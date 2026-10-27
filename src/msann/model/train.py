@@ -230,6 +230,9 @@ def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume_from=None, li
         # add info to state's history
         state["history"].append(row)
 
+        # prints results after each epoch so we can track runs
+        print(f"epoch {epoch:3d};  train_loss {train_loss:.4f}; val_loss {val['val_loss']:.4f}; val_dice {val['val_dice']:.4f}; val_sens {val['val_sens']:.4f}; {row['seconds']:.1f}s", flush=True)
+
         # did model improve?
         # if so, save its best dice
         improved = val["val_dice"] > state["best_dice"]

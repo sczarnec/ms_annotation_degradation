@@ -134,7 +134,7 @@ def fine_tune(model, data, ft=None, seed=0, log=None):
         # append epoch to history
         history.append({"epoch": epoch, "train_loss": total/nb, "dice_train_label": (d_train), "dice_clean_label": d_true, "seconds": time.time()-t0})
         # print log of epoch
-        log(f"epoch {epoch:3d} | loss {total / nb:.4f} | dice (train label) {d_train:.4f} | dice (clean) {d_true:.4f}")
+        log(f"epoch {epoch:3d}; loss {total / nb:.4f}; dice (deg) {d_train:.4f}; dice (clean) {d_true:.4f}; {history[-1]['seconds']:.1f}s")
 
         # save best if it changes
         if d_train > best["dice"]:
