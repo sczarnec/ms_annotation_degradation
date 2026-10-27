@@ -200,7 +200,7 @@ def make_pretrain_loaders(cfg, batch_size=16, num_workers=0, augment=True):
     from monai.data import DataLoader as MonaiDataLoader
     train_dl = MonaiDataLoader(train_df, batch_size=batch_size, shuffle=True, drop_last=True, num_workers=num_workers, generator=g,
                                persistent_workers=num_workers > 0, pin_memory=torch.cuda.is_available())
-    val_dl = DataLoader(val_df, batch_size=batch_size, shuffle=False, num_workers=num_workers)
+    val_dl = DataLoader(val_df, batch_size=batch_size, shuffle=False, num_workers=num_workers, persistent_workers=num_workers > 0)
 
 
     return train_dl, val_dl
