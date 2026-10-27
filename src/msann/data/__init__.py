@@ -3,6 +3,7 @@ from msann.data.dataset import (
     build_cache,
     make_pretrain_loaders,
     pretrain_augmentations,
+    make_overfit_loader,
 )
 
 from msann.data.manifest import (

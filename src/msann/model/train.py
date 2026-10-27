@@ -142,10 +142,12 @@ def _interm_save(obj, path):
 # Random seed starts from beginning, but that is low impact
 # Before running again, make sure the model wasn't early stopped. It would run for one more epoch then stop again. Running this further would not be likely to improve results anyways.
 
-def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume_from=None, limit_batches=None):
+def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume_from=None, limit_batches=None, patience=None, target_dice=None):
     """Fit the model. Main training here."""
 
     p = params["pretrain"]
+    # defaults to the arg value but if that is none then pull from params
+    patience = p["patience"] if patience is None else patience
     device=cfg.device()
     # create directory with run name
     run_dir = Path(cfg.checkpoint_dir) / run_name
@@ -251,9 +253,15 @@ def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume_from=None, li
         pd.DataFrame(state["history"]).to_csv(run_dir / "metrics.csv", index=False)
 
         # early stopping criteria
-        if state["no_improve"] >= p["patience"]:
-            print(f"Stopping early. No dice improvement in {p['patience']} epochs")
+        if state["no_improve"] >= patience:
+            print(f"Stopping early. No dice improvement in {patience} epochs")
             break
+
+        # stop when target dice reached. this just used in overfit test
+        if target_dice is not None and val["val_dice"] >= target_dice:
+            print(f"Reached target Dice {target_dice}")
+            break
+
 
 
     hist = pd.DataFrame(state["history"])
@@ -263,7 +271,8 @@ def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume_from=None, li
             "epocs_run": int(state["epoch"]),
             "best_val_dice": float(state["best_dice"]),
             "best_epoch": int(hist.loc[hist["val_dice"].idxmax(),"epoch"]),
-            "stopped_early": state["no_improve"]>=p["patience"],
+            "stopped_early": state["no_improve"] >= patience,
+            "reached_target": target_dice is not None and state["best_dice"] >= target_dice,
             "total_train_seconds": float(hist["seconds"].sum()),
         })
         info_path.write_text(json.dumps(info,indent=2,default=str))

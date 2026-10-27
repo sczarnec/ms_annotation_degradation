@@ -198,3 +198,28 @@ def make_pretrain_loaders(cfg, batch_size=16, num_workers=0, augment=True):
 
 
     return train_dl, val_dl
+
+
+
+def make_overfit_loader(cfg, n_slices=32, batch_size=16, num_workers=0):
+    """Smaller training set for test run that our pipeline works"""
+
+    pool = pd.read_csv(cfg.splits_dir / "pretrain_pool.csv")
+    index = pd.read_csv(cfg.cache_dir / "slice_index.csv")
+    train_ids = set(pool.loc[pool["fold"]=="train", "patient_id"])
+
+    # only slices with lesions. wanna make sure it picks those up nd not just negative background
+    nonzero_mask = index["patient_id"].isin(train_ids) & (index["lesion_voxels"] > 0)
+    pick = index[nonzero_mask]
+    if n_slices < batch_size:
+        raise ValueError("n slices need to be over batch size")
+    if len(pick) < n_slices:
+        raise ValueError("not enough slices available")
+
+    ds = SliceDataset(pick.sample(n=n_slices, random_state=cfg.seed), cfg.cache_dir)
+
+    g = torch.Generator().manual_seed(cfg.seed)
+    train_dl = DataLoader(ds, batch_size=batch_size, shuffle=True, drop_last=True,num_workers=num_workers, generator=g)
+    eval_dl = DataLoader(ds, batch_size=batch_size, shuffle=False,num_workers=num_workers)
+
+    return train_dl, eval_dl
