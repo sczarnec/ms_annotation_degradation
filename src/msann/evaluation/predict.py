@@ -59,7 +59,7 @@ def predict_probs(model, cache_dir, key, z_list, device, batch_size=None):
     return prob
 
 
-# TODO: think through if we even need to store all probs. Could be a lot for local storage
+# NOTE: we probably dont need to save out. As long as we are confident in our threshold, which will be tested after pretraining on validation set
 
 def compress_probs(prob):
     """

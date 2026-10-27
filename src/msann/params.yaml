@@ -52,8 +52,10 @@ finetune:
 
 evaluation:
   min_lesion_voxels: 10
-  footprint_region_pad: 2
+  lesion_hit_fraction: .10
+  footprint_region_pads: [0, 2, 4]
   predict_batch_size: 32
+
 
 runner:
   save_probs: false

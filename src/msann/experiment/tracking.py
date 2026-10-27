@@ -57,8 +57,9 @@ def log_to_mlflow(cfg):
         ft_params = {f"ft_{k}": str(v) for k, v in meta["ft"].items()}
 
         # mean of the followup metrics across timepoints (skip a column if its all NaN)
-        mean_cols = ["dice", "sensitivity", "avd", "avd_pred", "vol_diff_signed",
-                     "les_sens", "les_fdr", "ftpr_region_sens"]
+        mean_cols = ["dice", "sensitivity", "precision", "avd", "avd_pred", "vol_diff_signed",
+                    "les_sens", "les_sens_10", "les_fdr",
+                    "ftpr_region_sens", "ftpr_region_sens_pad0", "ftpr_region_sens_pad2", "ftpr_region_sens_pad4"]
         fu_means = {}
         for c in mean_cols:
             if c in followups.columns and followups[c].notna().any():

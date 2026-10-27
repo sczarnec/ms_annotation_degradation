@@ -8,18 +8,22 @@ import pandas as pd
 import torch
 from monai.losses import DiceCELoss
 from torch.utils.data import default_collate
+import shutil
 
 from msann.config import params
 
 
-# TODO: confirm Dice CE is best loss for this
+# NOTE: Dice CE loss chosen for all of our training
+# Based on research, it seems like the consensus choice for segmentation models
+# Some other alternatives exist but we want the most mainstream, stable loss function for our purposes
+# After all, the purpose of this model is to keep everything constant other than annotation degredations
+# It is best to have Dice CE as our consistent, valid loss. We don't want to experiment with that
 def create_loss():
     """Dice + Cross Entropy loss"""
     # good to combine them both
     return DiceCELoss(sigmoid=True, batch=True)
 
 
-# TODO: confirm these placeholder params
 def create_optimizer(model):
     p = params["pretrain"]
 
@@ -27,7 +31,6 @@ def create_optimizer(model):
     return torch.optim.Adam(model.parameters(), lr=p["lr"], betas= (p["beta"], .999))
 
 
-# TODO: should we implement Cross validation?
 def train_one_epoch(model, loader, loss_fn, opt, device, limit_batches=None):
     """
     One pass through training data
@@ -57,7 +60,6 @@ def train_one_epoch(model, loader, loss_fn, opt, device, limit_batches=None):
     return total / n
 
 
-# TODO: check if we want 50% as our threshold or no
 def sample_counts(logits, label, orig_dim, threshold=.5):
     """Return metrics for the batch outputs"""
     h, w = orig_dim
@@ -134,11 +136,18 @@ def _interm_save(obj, path):
     os.replace(tmp, path)
 
 
-# TODO: can we create feature that picks up where left off if we decide we wanna keep going? and saves to new run name?
-def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume=False, limit_batches=None):
+# NOTE: We can resume runs. We can also pick up where we left off
+# For example, if we realize 100 epoch model is bad on validation and that was our max, we can create a new run that picks up where the old left off
+# Optimizer state and weights are all saved so those are all good
+# Random seed starts from beginning, but that is low impact
+# Before running again, make sure the model wasn't early stopped. It would run for one more epoch then stop again. Running this further would not be likely to improve results anyways.
+
+def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume_from=None, limit_batches=None, patience=None, target_dice=None):
     """Fit the model. Main training here."""
 
     p = params["pretrain"]
+    # defaults to the arg value but if that is none then pull from params
+    patience = p["patience"] if patience is None else patience
     device=cfg.device()
     # create directory with run name
     run_dir = Path(cfg.checkpoint_dir) / run_name
@@ -150,16 +159,55 @@ def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume=False, limit_
     loss_fn, opt = create_loss(), create_optimizer(model)
     state = {"epoch": 0, "best_dice": -1.0, "no_improve": 0, "history": []}
 
-    # if we are picking up where we left off, load checkpoint state info
+    # resume_from is the run name to continue from
+    # if this is the same as the current run_name, then it continues that run on the same name
+    # else, it saves the new run to its own name and does not overwrite the old one
     last = run_dir / "last.pt"
-    if resume and last.exists():
+    in_place = resume_from == run_name
+    if resume_from:
+        src = Path(cfg.checkpoint_dir) / resume_from
+        src_last = src / "last.pt"
+        if not src_last.exists():
+            raise ValueError(f"no last.pt found at {src_last}")
+        if not in_place and last.exists():
+            raise ValueError(f"this run name was already used, pick a new one")
 
-        ck= torch.load(last, map_location=device)
+        ck = torch.load(src_last, map_location=device)
         model.load_state_dict(ck["model"])
         opt.load_state_dict(ck["optimizer"])
         state = {k: ck[k] for k in state}
 
-    # TODO: run info save out?
+        # transfer over weights to new folder (if no overwrite continuation)
+        if not in_place and (src / "best.pt").exists():
+            shutil.copy2(src / "best.pt", run_dir / "best.pt")
+
+
+    # save out run info
+    info_path = run_dir / "run_info.json"
+    # continuing in place keeps the original record and notes the resume
+    if in_place and info_path.exists():
+        info = json.loads(info_path.read_text())
+        info.setdefault("resumes", []).append(
+            {"at_epoch": state["epoch"],
+             "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+        )
+    # otherwise a fresh record
+    else:
+        info = {
+            "run_name": run_name,
+            "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "seed": cfg.seed,
+            "device": str(device),
+            "torch": torch.__version__,
+            "n_model_params": sum(q.numel() for q in model.parameters()),
+            "n_train_slices": len(train_dl.dataset),
+            "n_val_slices": len(val_dl.dataset),
+            "params": params,
+        }
+        if resume_from:
+            info["resumed_from"] = {"run_name": resume_from, "at_epoch": state["epoch"]}
+    info_path.write_text(json.dumps(info,indent=2,default=str))
+
 
     # iterate over epochs
     for epoch in range(state["epoch"]+1,max_epochs+1):
@@ -205,8 +253,28 @@ def fit(model, train_dl, val_dl, cfg, run_name, max_epochs, resume=False, limit_
         pd.DataFrame(state["history"]).to_csv(run_dir / "metrics.csv", index=False)
 
         # early stopping criteria
-        if state["no_improve"] >= p["patience"]:
-            print(f"Stopping early. No dice improvement in {p['patience']} epochs")
+        if state["no_improve"] >= patience:
+            print(f"Stopping early. No dice improvement in {patience} epochs")
             break
 
-    return pd.DataFrame(state["history"])
+        # stop when target dice reached. this just used in overfit test
+        if target_dice is not None and val["val_dice"] >= target_dice:
+            print(f"Reached target Dice {target_dice}")
+            break
+
+
+
+    hist = pd.DataFrame(state["history"])
+    if len(hist):
+        info.update({
+            "finished": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "epocs_run": int(state["epoch"]),
+            "best_val_dice": float(state["best_dice"]),
+            "best_epoch": int(hist.loc[hist["val_dice"].idxmax(),"epoch"]),
+            "stopped_early": state["no_improve"] >= patience,
+            "reached_target": target_dice is not None and state["best_dice"] >= target_dice,
+            "total_train_seconds": float(hist["seconds"].sum()),
+        })
+        info_path.write_text(json.dumps(info,indent=2,default=str))
+
+    return hist
