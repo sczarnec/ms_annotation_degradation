@@ -2,7 +2,7 @@
 name = "msann"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["pyyaml"]
+dependencies = ["pyyaml", "numpy", "pandas", "scipy", "nibabel", "monai", "matplotlib", "mlflow",]
 
 [build-system]
 requires = ["setuptools>=61"]
