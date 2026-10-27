@@ -2,6 +2,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
+from monai.transforms import RandGaussianNoised
 from torch.utils.data import DataLoader, Dataset
 import yaml
 
@@ -125,28 +126,30 @@ class SliceDataset(Dataset):
         return sample
 
 
+class RandGaussianNoisedBrainOnly(RandGaussianNoised):
+    """
+    This guy just applies Rand Gaus noise to brain voxels
+
+    The concern with the normal monai transformation was that it would add noise to zero voxels
+    These are non-brain objects and could confuse the model
+    So, we keep those zero and just apply noise to brain voxels
+
+    """
+    def __call__(self, data):
+        orig = data[self.keys[0]]
+        out = super().__call__(data)
+        brain = (orig != 0).any(0, keepdim=True)
+        out[self.keys[0]] = torch.where(brain, out[self.keys[0]], orig)
+
+        return out
+
+
 def pretrain_augmentations():
     """MONAI augmentations. To be added to transform arg in SliceDataset"""
 
     from monai.transforms import (
-        Compose, Rand2DElasticd, RandAdjustContrastd, RandAffined, RandFlipd, RandGaussianNoised, RandScaleIntensityd, RandShiftIntensityd,
+        Compose, Rand2DElasticd, RandAdjustContrastd, RandAffined, RandFlipd, RandScaleIntensityd, RandShiftIntensityd,
     )
-
-    class RandGaussianNoisedBrainOnly(RandGaussianNoised):
-        """
-        This guy just applies Rand Gaus noise to brain voxels
-
-        The concern with the normal monai transformation was that it would add noise to zero voxels
-        These are non-brain objects and could confuse the model
-        So, we keep those zero and just apply noise to brain voxels
-        """
-        def __call__(self, data):
-            orig = data[self.keys[0]]
-            out = super().__call__(data)
-            brain = (orig != 0).any(0, keepdim=True)
-            out[self.keys[0]] = torch.where(brain, out[self.keys[0]], orig)
-
-            return out
 
     keys = ["image", "label"]
 
@@ -193,7 +196,10 @@ def make_pretrain_loaders(cfg, batch_size=16, num_workers=0, augment=True):
 
     g = torch.Generator().manual_seed(cfg.seed)
     # Shuffle order for batches and drop last batch if undder 16 (too small)
-    train_dl = DataLoader(train_df, batch_size=batch_size, shuffle=True, drop_last=True, num_workers=num_workers, generator=g)
+    # MONAI data loader is faster w GPU. gives each worker random seed for augmentations
+    from monai.data import DataLoader as MonaiDataLoader
+    train_dl = MonaiDataLoader(train_df, batch_size=batch_size, shuffle=True, drop_last=True, num_workers=num_workers, generator=g,
+                               persistent_workers=num_workers > 0, pin_memory=torch.cuda.is_available())
     val_dl = DataLoader(val_df, batch_size=batch_size, shuffle=False, num_workers=num_workers)
 
 
