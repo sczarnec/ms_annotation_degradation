@@ -122,7 +122,7 @@ def run_all(cfg,
                 res = run_floor(cfg, pid, pretrained_path, device=device, keep_probs=save_probs)
             # otherwise its the fine tune run
             else:
-                res = run_condition(cfg, pid, cond, pretrained_path, device=device, ft=ft, keep_probs=save_probs, keep_model=save_weights)
+                res = run_condition(cfg, pid, cond, pretrained_path, device=device, ft=ft, keep_probs=save_probs, keep_model=save_weights, log=lambda s: print(s,flush=True))
 
             # save out info about the run
             meta = {"run_id": run_id, "patient_id": pid,
