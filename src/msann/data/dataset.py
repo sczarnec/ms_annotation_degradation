@@ -162,7 +162,7 @@ def pretrain_augmentations():
         # Mirror
         RandFlipd(keys=keys, prob=.5, spatial_axis=0),
         # Rotation, translation, scale
-        RandAffined(keys=keys, prob=.5, rotate_range=.21, translate_range=(10,10),
+        RandAffined(keys=keys, prob=.75, rotate_range=.21, translate_range=(10,10),
                     scale_range=(.07,.07), mode=modes, padding_mode="zeros"),
         # Local warp
         # Rand2DElasticd(keys=keys, prob=.2, spacing=(20,20), magnitude_range=(1,3), mode=modes, padding_mode="zeros"),
