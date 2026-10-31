@@ -57,6 +57,10 @@ def _save(d, res, meta, save_probs, save_weights):
     (d / "info.json").write_text(json.dumps(info, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
     res.followups.to_csv(d / "followups.csv", index=False)
 
+    # evals at each epoch if we choose to
+    if res.checkpoint_followups is not None:
+        res.checkpoint_followups.to_csv(d / "followups_by_epoch.csv", index=False)
+
     # history if it was fine tuned run
     if len(res.history):
         res.history.to_csv(d / "history.csv", index=False)
@@ -91,7 +95,8 @@ def run_all(cfg,
             ft=None,
             save_probs=None,
             save_weights=None,
-            device=None):
+            device=None,
+            eval_epochs=None):
     """Function to run the entire run id (all experiments and stuff)"""
 
     # default saving probs and weights to params (prolly wont)
@@ -122,7 +127,7 @@ def run_all(cfg,
                 res = run_floor(cfg, pid, pretrained_path, device=device, keep_probs=save_probs)
             # otherwise its the fine tune run
             else:
-                res = run_condition(cfg, pid, cond, pretrained_path, device=device, ft=ft, keep_probs=save_probs, keep_model=save_weights, log=lambda s: print(s,flush=True))
+                res = run_condition(cfg, pid, cond, pretrained_path, device=device, ft=ft, keep_probs=save_probs, keep_model=save_weights, log=lambda s: print(s,flush=True), eval_epochs=eval_epochs)
 
             # save out info about the run
             meta = {"run_id": run_id, "patient_id": pid,
@@ -135,6 +140,7 @@ def run_all(cfg,
                     "ft": params["finetune"] | (ft or {}),
                     "save_probs": bool(save_probs),
                     "save_weights": bool(save_weights),
+                    "eval_epochs": sorted(eval_epochs) if eval_epochs and cond is not None else None,
             }
             # save everything out
             _save(d, res, meta, save_probs, save_weights)
@@ -188,3 +194,28 @@ def collect_results(cfg):
     conc = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
     return conc
+
+
+def collect_epoch_results(cfg):
+    
+    frames = []
+    for d in finished_runs(cfg):
+
+        path = d / "followups_by_epoch.csv"
+        if not path.exists():
+            continue
+        meta = json.loads((d / "info.json").read_text())["meta"]
+
+        f = pd.read_csv(path)
+        f.insert(0, "run_id", meta["run_id"])
+        for k in ("kind", "deg_type", "level"):
+            f[k] =  meta[k]
+
+        frames.append(f)
+
+    if frames:
+        final = pd.concat(frames, ignore_index=True)
+    else:
+        final= pd.DataFrame()
+
+    return final

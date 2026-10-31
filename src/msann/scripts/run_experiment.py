@@ -28,6 +28,8 @@ def main(argv=None, cfg=None):
     ap.add_argument("--patience", type=int)
     ap.add_argument("--min-delta", type=float)
     ap.add_argument("--dice-target", type=float)
+    # epoch level evals
+    ap.add_argument("--eval-epochs", type=int, nargs="+")
 
     # parse args
     args = ap.parse_args(argv)
@@ -41,7 +43,7 @@ def main(argv=None, cfg=None):
 
     # finally, run the entire experimental session
     return run_all(cfg, args.pretrained, patients=args.patients, conds= args.conds, floor=args.floor, limit=args.limit,
-                   ft=ft, save_probs=args.save_probs, save_weights=args.save_weights)
+                   ft=ft, save_probs=args.save_probs, save_weights=args.save_weights, eval_epochs=args.eval_epochs)
 
 
 

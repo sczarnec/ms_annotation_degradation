@@ -1,3 +1,4 @@
+import copy
 import time
 import zlib
 import pandas as pd
@@ -57,12 +58,13 @@ def baseline_dice(model, data, threshold, batch=32):
 
 
 
-def fine_tune(model, data, ft=None, seed=0, log=None):
+def fine_tune(model, data, ft=None, seed=0, log=None, eval_epochs=None, on_checkpoint=None):
     """Fine tune model on t1 for a patient"""
 
     # options to override params and log w inputs
     ft = params["finetune"] | (ft or {})
     log = log or (lambda *_: None)
+    eval_epochs = set(eval_epochs or [])
 
     # detect device and store seed for reproducability
     device = data.x.device
@@ -140,6 +142,13 @@ def fine_tune(model, data, ft=None, seed=0, log=None):
         if d_train > best["dice"]:
             # clone and detach keeps from overwriting best in next training history save
             best = {"dice": d_train, "epoch": epoch, "state": {k: v.detach().clone() for k, v in model.state_dict().items()}}
+
+        # score at levels of epochs if asked to
+        if on_checkpoint is not None and epoch in eval_epochs:
+            snapshot = copy.deepcopy(model)
+            snapshot.load_state_dict(best["state"])
+            on_checkpoint(epoch, snapshot, {"best_epoch": best["epoch"], "best_dice": best["dice"]})
+            del snapshot
 
         # patience stoppage reset if better
         if d_train > patience_ref + ft["min_delta"]:

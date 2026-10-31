@@ -44,6 +44,8 @@ class RunResult:
     corrupted_mask: np.ndarray | None=None
     # model weights (if stored)
     model_state: dict | None = None
+    # epoch evals results 
+    checkpoint_followups: pd.DataFrame | None = None
 
 
 
@@ -97,7 +99,7 @@ def evaluate_followups(model, cfg, pid, timepoints, device, baseline_truth, foot
 
 
 
-def run_condition(cfg, pid, condition, pretrained_path, device=None, ft=None, keep_probs=None, keep_model=False, log=None):
+def run_condition(cfg, pid, condition, pretrained_path, device=None, ft=None, keep_probs=None, keep_model=False, log=None, eval_epochs=None):
     """Per experiment/patient Function"""
 
     # init device, id, timepoints for 
@@ -109,13 +111,31 @@ def run_condition(cfg, pid, condition, pretrained_path, device=None, ft=None, ke
     data = load_baseline(cfg, pid, condition, device, baseline_tp=tps[0])
     # load pretrained model
     model = load_pretrained(pretrained_path, device)
+
+    threshold = (params["finetune"] | (ft or {}))["threshold"]
+
+    # epoch level evals
+    checkpoint_rows = []
+    def on_checkpoint(epoch, snapshot, info):
+        
+        f, _, _ = evaluate_followups(
+            snapshot, cfg, pid, tps, device, baseline_truth=data.mask_true > 0, footprint=data.footprint > 0, keep_probs=False, threshold=threshold
+        )
+        f.insert(1, "cond_id", condition.cond_id)
+        f.insert(2, "epoch", epoch)
+        # what best epoch the results come from (nmot always last)
+        f["best_epoch"] = info["best_epoch"]
+        f["best_dice_train_label"] = info["best_dice"]
+        
+        checkpoint_rows.append(f)
+
     # fine tune
-    model, history, summary = fine_tune(model, data, ft=ft, seed=run_seed(cfg.seed, run_id), log=log)
+    model, history, summary = fine_tune(model, data, ft=ft, seed=run_seed(cfg.seed, run_id), log=log, eval_epochs=eval_epochs, on_checkpoint=on_checkpoint if eval_epochs else None)
 
     # evaluate followup scans for patient
     followups, preds, probs = evaluate_followups(
         model, cfg, pid, tps, device, baseline_truth=data.mask_true > 0, footprint=data.footprint > 0,
-        keep_probs = keep_probs, threshold = (params["finetune"] | (ft or {}))["threshold"]
+        keep_probs = keep_probs, threshold = threshold
     )
     # add condition id to eval dict
     followups.insert(1, "cond_id", condition.cond_id)
@@ -132,7 +152,8 @@ def run_condition(cfg, pid, condition, pretrained_path, device=None, ft=None, ke
                        predictions=preds,
                        probs=probs,
                        corrupted_mask=data.mask_corrupted,
-                       model_state=model_state)
+                       model_state=model_state,
+                       checkpoint_followups=pd.concat(checkpoint_rows, ignore_index=True) if checkpoint_rows else None)
 
     return result
 
