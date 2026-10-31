@@ -28,6 +28,9 @@ def main(argv=None, cfg=None):
     ap.add_argument("--patience", type=int)
     ap.add_argument("--min-delta", type=float)
     ap.add_argument("--dice-target", type=float)
+    ap.add_argument("--lr", type=float)
+    # freeze batch norm for fine tuning option
+    ap.add_argument("--freeze-bn", action="store_true", default=None)
     # epoch level evals
     ap.add_argument("--eval-epochs", type=int, nargs="+")
 
@@ -39,7 +42,7 @@ def main(argv=None, cfg=None):
     global_seed(cfg.seed)
 
     # fine tuning overriding
-    ft = {k: v for k, v in {"max_epochs": args.max_epochs, "patience": args.patience,"min_delta": args.min_delta, "dice_target": args.dice_target}.items() if v is not None}
+    ft = {k: v for k, v in {"max_epochs": args.max_epochs, "patience": args.patience,"min_delta": args.min_delta, "dice_target": args.dice_target, "lr": args.lr, "freeze_bn": args.freeze_bn}.items() if v is not None}
 
     # finally, run the entire experimental session
     return run_all(cfg, args.pretrained, patients=args.patients, conds= args.conds, floor=args.floor, limit=args.limit,

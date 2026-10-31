@@ -103,6 +103,11 @@ def fine_tune(model, data, ft=None, seed=0, log=None, eval_epochs=None, on_check
 
         # train model torch
         model.train()
+        # option to freeze batch norm for fine tuning
+        if ft.get("freeze_bn", False):
+            for m in model.modules():
+                if isinstance(m, torch.nn.modules.batchnorm._BatchNorm):
+                    m.eval()
         # random order for slices
         perm = torch.randperm(n, device=device)
 
