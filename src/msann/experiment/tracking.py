@@ -58,7 +58,7 @@ def log_to_mlflow(cfg):
 
         # mean of the followup metrics across timepoints (skip a column if its all NaN)
         mean_cols = ["dice", "sensitivity", "precision", "avd", "avd_pred", "vol_diff_signed",
-                    "les_sens", "les_sens_10", "les_fdr",
+                    "les_sens", "les_sens_10", "les_fdr", "new_vox_sens",
                     "ftpr_region_sens", "ftpr_region_sens_pad0", "ftpr_region_sens_pad2", "ftpr_region_sens_pad4"]
         fu_means = {}
         for c in mean_cols:

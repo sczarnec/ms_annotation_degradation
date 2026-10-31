@@ -104,17 +104,35 @@ def lesion_metrics(lab_true, sizes_true, lab_pred, sizes_pred, pred, truth, min_
     return results
 
 
-def new_lesion_counts(lab_true, sizes_true, baseline_truth, pred, min_voxels):
-    """Metrics for new lesions. Meant for followup scans. Finds the new lesions appearing as well as if we found them"""
+def new_lesion_counts(lab_true, sizes_true, baseline_truth, pred, min_voxels, hit_fraction):
+    """Metrics for new lesions. Meant for followup scans"""
 
     n = len(sizes_true)
     touches_baseline = _touched(lab_true, n, baseline_truth)[1:]
     # new true lesions in followup scan
     is_new = ~touches_baseline & (sizes_true >= min_voxels)
-    # did we detect those?
+    # did we detect those? (any overlap)
     detected = _touched(lab_true, n, pred)[1:]
 
-    dict = {"new_n": int(is_new.sum()), "new_hit": int((is_new & detected).sum())}
+    # voxels of each true lesion covered by the prediction
+    covered = np.bincount(lab_true[pred], minlength=n+1)[1:]
+    # detected lesion (strict )
+    detected_frac = (covered / np.maximum(sizes_true, 1)) >= hit_fraction
+
+    # how much of the new lesion volume did we predict/segment
+    new_vox = int(sizes_true[is_new].sum())
+    new_vox_tp = int(covered[is_new].sum())
+
+    frac_suffix = int(round(hit_fraction*100))
+
+    dict = {
+        "new_n": int(is_new.sum()),
+        "new_hit": int((is_new & detected).sum()),
+        f"new_hit_{frac_suffix}": int((is_new & detected_frac).sum()),
+        "new_vox": new_vox,
+        "new_vox_tp": new_vox_tp,
+        "new_vox_sens": _ratio(new_vox_tp, new_vox),
+    }
 
     return dict
 
@@ -192,7 +210,7 @@ def evaluate_scan(pred,
 
     # new lesion metrics
     if baseline_truth is not None:
-        out.update(new_lesion_counts(lab_t, sz_t, np.asarray(baseline_truth), pred, min_voxels))
+        out.update(new_lesion_counts(lab_t, sz_t, np.asarray(baseline_truth), pred, min_voxels, hit_fraction))
 
     # footprint region metrics
     if footprint is not None:
