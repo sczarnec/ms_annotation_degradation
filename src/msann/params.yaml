@@ -34,8 +34,8 @@ pretrain:
   threshold: .5
 
 conditions:
-  small_lesion_removals: [.05, .15, .30, .40]
-  large_lesion_erosions: [.05, .15, .30]
+  small_lesion_removals: [.10, .25, .40]
+  large_lesion_erosions: [.10, .25, .40]
   include_regular: true
   large_remove: true
 
