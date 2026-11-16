@@ -12,4 +12,4 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-msann = ["params.yaml"]
+msann = ["params.yaml", "analysis_params.yaml"]

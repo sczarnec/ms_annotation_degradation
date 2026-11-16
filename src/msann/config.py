@@ -45,3 +45,7 @@ def global_seed(seed: int) -> None:
 
 with open(Path(__file__).resolve().parent / "params.yaml") as f:
     params = yaml.safe_load(f)
+
+with open(Path(__file__).resolve().parent / "analysis_params.yaml") as f:
+    analysis_params = yaml.safe_load(f)
+
