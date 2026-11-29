@@ -1,0 +1,8 @@
+conditions:
+  - small_remove_p10
+  - small_remove_p25
+  - small_remove_p40
+  - large_remove
+  - large_erode_p10
+  - large_erode_p25
+  - large_erode_p40

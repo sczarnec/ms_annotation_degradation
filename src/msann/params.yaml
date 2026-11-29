@@ -1,0 +1,63 @@
+preprocessing:
+  clip_range: [1, 99]
+  min_voxels: 1200000
+  max_voxels: 4000000
+
+manifest:
+  modalities: ["flair", "t1", "t2", "mask"]
+  brain_modalities: ["flair", "t1", "t2"]
+
+exclusions:
+  excluded_patients: ["P49"]
+
+dataset:
+  axial_axis: 2
+  slice_min_threshold: .01
+  pad_dim: [192, 224]
+  orig_dim: [182, 218]
+
+data_prep:
+  val_fraction: .2
+
+model:
+  features: [32, 64, 128, 256, 512, 32]
+  in_channels: 3
+  out_channels: 1
+
+pretrain:
+  lr: .001
+  beta: .5
+  batch_size: 16
+  max_epochs: 300
+  patience: 30
+  num_workers: 0
+  threshold: .5
+
+conditions:
+  small_lesion_removals: [.10, .25, .40]
+  large_lesion_erosions: [.10, .25, .40]
+  include_regular: true
+  large_remove: true
+
+
+finetune:
+  lr: .001
+  beta: .5
+  batch_size: 16
+  threshold: .5
+  dice_target: .99
+  max_epochs: 300
+  patience: 25
+  min_delta: .002
+
+evaluation:
+  min_lesion_voxels: 10
+  lesion_hit_fraction: .10
+  footprint_region_pads: [0, 2, 4]
+  predict_batch_size: 32
+
+
+runner:
+  save_probs: false
+  save_weights: false
+  experiment_name: testing
